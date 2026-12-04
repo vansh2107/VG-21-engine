@@ -413,14 +413,33 @@ The reported net difference across these eight cases was **1,991 bytes smaller**
 
 ## Testing and reproducibility
 
-At the time this wrapper was assembled, the following checks were recorded as passing:
+The repository ships an automated test suite covering the round-trip
+invariants and the failure modes that matter most for a data format:
 
-- Python compilation of the engine and wrapper files.
-- Base95 raw round trips at boundary lengths including 0, 1, 77, 78, 79, and 256 bytes, plus repetitive and random samples.
-- Full wrapper round trips for empty data, short text, repetitive content, and random bytes.
-- A sample repetitive input compressed by VG-21C before Base95 encoding.
+- **Base95 layer** (`tests/test_base95.py`) — round trips at every block
+  boundary (0, 1, 2, 77, 78, 79, 156, 157, 234 bytes) across repetitive,
+  high-entropy, and null-filled payloads; printable-ASCII output; the
+  trailing length marker; and refusal of empty, misaligned, non-printable,
+  and out-of-range inputs.
+- **Codec and archives** (`tests/test_codec.py`) — compress/decompress
+  round trips for every payload class across all three speed profiles; the
+  Base95 wrapper round trip; the "never larger than the source" fallback for
+  incompressible data; VG-21X stream, file, and folder round trips; and
+  rejection of truncated streams and non-archive files.
 
-These are development checks, not a substitute for a comprehensive automated test suite. Before relying on this format for important data, add and run tests for large inputs, malformed and truncated streams, corrupted blocks, Unicode edge cases, and cross-version compatibility.
+Run it locally:
+
+```bash
+pip install -e ".[test,brotli]"
+pytest
+```
+
+CI runs the suite on Linux, Windows, and macOS across Python 3.10, 3.12, and
+3.13, plus a lint and format check and a package build.
+
+These tests are a real safety net, not a substitute for independent review.
+Before relying on this format for important data, still exercise large
+inputs, cross-version compatibility, and long-term archive retention.
 
 For a benchmark report suitable for independent review, record:
 
@@ -443,7 +462,8 @@ For a benchmark report suitable for independent review, record:
 
 ## Roadmap
 
-- [ ] Turn round-trip and malformed-input checks into an automated test suite.
+- [x] Turn round-trip and malformed-input checks into an automated test suite.
+- [x] Add a package build (`pyproject.toml`) and multi-platform CI.
 - [ ] Add a reproducible benchmark runner and machine-readable results.
 - [ ] Report compression ratio, final encoded size, speed, and memory separately.
 - [ ] Expand the corpus with diverse text, source code, JSON, CSV, logs, documents, archives, images, and high-entropy data.
@@ -459,7 +479,7 @@ Issues, reproducible bug reports, benchmark suggestions, and careful technical r
 
 ## License and third-party components
 
-No license is asserted by this README. Before making the repository public, choose and add an appropriate license for the code you own, and review the terms and notices for any third-party code or components included in the repository. The optional Brotli package and Python's standard-library modules are separate dependencies with their own licensing terms.
+This project is released under the MIT License — see [LICENSE](LICENSE). The optional Brotli package and Python's standard-library modules are separate dependencies with their own licensing terms.
 
 ---
 

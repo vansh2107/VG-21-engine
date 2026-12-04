@@ -5,14 +5,18 @@ one self-describing archive (see ``vg21c_codec.py`` for the recipes).
 ``encode_bytes``/``encode_text``/``encode_file`` remain the printable-Base95
 wrapper around VG-21C.
 """
+
 from __future__ import annotations
 
 from pathlib import Path
 
-from vg21c_codec import (DEFAULT_PROFILE, compress as vg21c_compress,
-                         X_EFFORT_BEST as EFFORT_BEST, X_EFFORT_FAST as EFFORT_FAST,
-                         xg_pack as vg21x_pack, xg_pack_file as vg21x_pack_file,
-                         xg_pack_folder as vg21x_pack_folder)
+from vg21c_codec import DEFAULT_PROFILE
+from vg21c_codec import X_EFFORT_BEST as EFFORT_BEST
+from vg21c_codec import X_EFFORT_FAST as EFFORT_FAST
+from vg21c_codec import compress as vg21c_compress
+from vg21c_codec import xg_pack as vg21x_pack
+from vg21c_codec import xg_pack_file as vg21x_pack_file
+from vg21c_codec import xg_pack_folder as vg21x_pack_folder
 
 BASE95_ALPHABET = "".join(chr(i) for i in range(32, 127))
 BASE = len(BASE95_ALPHABET)
@@ -26,7 +30,7 @@ def base95_encode(data: bytes) -> str:
     """Encode bytes as printable Base95 using 78-byte / 95-character blocks."""
     output: list[str] = []
     for start in range(0, len(data), BLOCK_BYTES):
-        block = data[start:start + BLOCK_BYTES].ljust(BLOCK_BYTES, b"\x00")
+        block = data[start : start + BLOCK_BYTES].ljust(BLOCK_BYTES, b"\x00")
         number = int.from_bytes(block, "big")
         chars = [" "] * BLOCK_CHARS
         for i in range(BLOCK_CHARS - 1, -1, -1):
@@ -85,8 +89,9 @@ def encode_data(data: bytes, effort: str = EFFORT_BEST) -> tuple[bytes, dict]:
     return vg21x_pack(data, effort)
 
 
-def encode_path(path, output_path=None, effort: str = EFFORT_BEST,
-                progress=None) -> tuple[Path, dict]:
+def encode_path(
+    path, output_path=None, effort: str = EFFORT_BEST, progress=None
+) -> tuple[Path, dict]:
     """Compress a file or folder into a ``.v21x`` archive.
 
     Folders keep their structure and store identical files once. Returns
@@ -95,19 +100,20 @@ def encode_path(path, output_path=None, effort: str = EFFORT_BEST,
     """
     path = Path(path).expanduser()
     if not path.exists():
-        raise FileNotFoundError('Path not found: %s' % path)
+        raise FileNotFoundError("Path not found: %s" % path)
     if path.is_dir():
         blob, stats = vg21x_pack_folder(path, effort, progress=progress)
     elif path.is_file():
         blob, stats = vg21x_pack_file(path, effort)
     else:
-        raise ValueError('Choose a regular file or directory.')
-    destination = (Path(output_path).expanduser() if output_path
-                   else path.with_name(path.name + '.v21x'))
+        raise ValueError("Choose a regular file or directory.")
+    destination = (
+        Path(output_path).expanduser() if output_path else path.with_name(path.name + ".v21x")
+    )
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_bytes(blob)
     if destination.stat().st_size != len(blob):
-        raise RuntimeError('the archive was not written completely: %s' % destination)
+        raise RuntimeError("the archive was not written completely: %s" % destination)
     return destination, stats
 
 

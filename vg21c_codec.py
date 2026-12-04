@@ -11,28 +11,30 @@ portfolio; `balanced` spends more; `max` is the exhaustive search above. The
 stream format is identical for all three, so decoding is profile-independent.
 """
 from __future__ import annotations
+
 import argparse
-import sys
+import bz2
+import hashlib
 import io
 import json
-import hashlib
-import bz2
 import lzma
-import zipfile
-import tarfile
 import os
 import re
 import struct
+import sys
+import tarfile
 import time
+import zipfile
 import zlib
+
 try:
     import brotli as _brotli
 except ImportError:
     _brotli = None
-from pathlib import Path
-from collections import Counter, defaultdict
 import heapq
 from array import array
+from collections import Counter, defaultdict
+from pathlib import Path
 
 MAGIC = b'VG21C\x02'  # legacy v0.2/v0.3 framed format
 V4_MAGIC = b'V21C'       # compact direct stream marker
@@ -126,10 +128,10 @@ STATIC_PHRASES_BASE = tuple(sorted({
     b"Compression", b"Information", b"Repeated", b"Patterns", b"Probability",
     b"Models", b"Metadata", b"Runtime", b"Structure", b"Original", b"Lossless",
     b"Encoding", b"Reconstruct", b"Represented", b"References", b"Common",
-    b"shorter codes", b"the original", b"of the input", b"and the", b"while the",
+    b"the original", b"and the", b"while the",
     b"can be used", b"can be stored", b"at the same", b"in the file", b"in memory",
     b"the decoder", b"the encoder", b"the number of", b"the cost of", b"as well as",
-    b"<html><body>", b"</body></html>", b"<head><meta", b"<ul><li>", b"</li></ul>",
+    b"<html><body>", b"<head><meta", b"<ul><li>", b"</li></ul>",
     b"application/json", b"text/html", b"charset=utf-8", b"data-type=\"",
     b"public static", b"private static", b"static void", b"void main(",
     b"#include ", b"using namespace", b"std::", b"console.log(", b"console.error(",
@@ -1615,7 +1617,6 @@ def _compact_candidate(data: bytes, min_match=None) -> bytes:
             # v0.7: independent arithmetic models for token tags, operands and
             # literal/run bytes. This avoids forcing three very different symbol
             # distributions through one entropy model.
-            operands, literals = None, None
             tag_stream, operand_stream, literal_stream = split_token_stream(tokens)
             coded_streams = []
             for plain in (tag_stream, operand_stream, literal_stream):
@@ -1737,7 +1738,6 @@ def _compress_legacy(data: bytes) -> bytes:
         # token_size stores the zero-run stream length; primary index is prefixed to payload.
         primary, p = get_varint(bwt_payload, 0)
         zr_len, p = get_varint(bwt_payload, p)
-        huff_payload=bwt_payload[p:]
         bwt_blob=(MAGIC+bytes([MODE_BWT])+struct.pack('<QQQI',len(data),zr_len,len(bwt_payload),zlib.crc32(data))+bwt_payload)
         candidates.append(bwt_blob)
     best=min(candidates,key=len)
@@ -4676,8 +4676,12 @@ def xg_unpack(stream: bytes) -> bytes:
         if stream.startswith(X_DIR_MAGIC):
             raise ValueError('this is a folder archive; use xg_unpack_folder')
         raise ValueError('not a VG-21X stream')
+    if len(stream) <= X_HDR:
+        raise ValueError('truncated VG-21X stream: header is incomplete')
     if stream[X_HDR] != X_VERSION:
         raise ValueError('unsupported VG-21X version %d' % stream[X_HDR])
+    if len(stream) < X_HDR + 5:
+        raise ValueError('truncated VG-21X stream: checksum is incomplete')
     crc = struct.unpack_from('<I', stream, X_HDR + 1)[0]
     i = X_HDR + 5
     orig_len, i = _x_varint_get(stream, i)

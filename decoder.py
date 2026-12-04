@@ -3,14 +3,17 @@
 ``decode_path`` is what ``main.py`` uses: it restores an archive, file or
 folder, without needing to know which recipes the encoder chose.
 """
+
 from __future__ import annotations
 
 from pathlib import Path
 
-from vg21c_codec import (decompress as vg21c_decompress,
-                         X_DIR_MAGIC as DIR_MAGIC, X_MAGIC as MAGIC,
-                         xg_unpack as vg21x_unpack, xg_unpack_file as vg21x_unpack_file,
-                         xg_unpack_folder as vg21x_unpack_folder)
+from vg21c_codec import X_DIR_MAGIC as DIR_MAGIC
+from vg21c_codec import X_MAGIC as MAGIC
+from vg21c_codec import decompress as vg21c_decompress
+from vg21c_codec import xg_unpack as vg21x_unpack
+from vg21c_codec import xg_unpack_file as vg21x_unpack_file
+from vg21c_codec import xg_unpack_folder as vg21x_unpack_folder
 
 BASE95_ALPHABET = "".join(chr(i) for i in range(32, 127))
 BASE = len(BASE95_ALPHABET)
@@ -35,7 +38,7 @@ def base95_decode(text: str) -> bytes:
 
     result = bytearray()
     for pos in range(0, len(encoded_blocks), BLOCK_CHARS):
-        chars = encoded_blocks[pos:pos + BLOCK_CHARS]
+        chars = encoded_blocks[pos : pos + BLOCK_CHARS]
         number = 0
         for offset, char in enumerate(chars):
             value = ord(char) - 32
@@ -47,7 +50,7 @@ def base95_decode(text: str) -> bytes:
         result.extend(number.to_bytes(BLOCK_BYTES, "big"))
 
     if remainder:
-        del result[-(BLOCK_BYTES - remainder):]
+        del result[-(BLOCK_BYTES - remainder) :]
     return bytes(result)
 
 
@@ -72,7 +75,7 @@ def decode_text(encoded: str) -> str:
 
 
 def decode_file(input_path: str, output_path: str) -> None:
-    with open(input_path, "r", encoding="ascii", newline="") as file:
+    with open(input_path, encoding="ascii", newline="") as file:
         encoded = file.read()
     decoded = decode_bytes(encoded)
     with open(output_path, "wb") as file:
@@ -98,10 +101,10 @@ def _free_name(destination: Path) -> Path:
     if not destination.exists():
         return destination
     name = destination.name
-    candidate = destination.parent / ('%s (restored)' % name)
+    candidate = destination.parent / ("%s (restored)" % name)
     n = 2
     while candidate.exists():
-        candidate = destination.parent / ('%s (restored %d)' % (name, n))
+        candidate = destination.parent / ("%s (restored %d)" % (name, n))
         n += 1
     return candidate
 
@@ -114,11 +117,13 @@ def decode_path(path, output_path=None) -> Path:
     """
     path = Path(path).expanduser()
     if not path.is_file():
-        raise FileNotFoundError('Archive not found: %s' % path)
+        raise FileNotFoundError("Archive not found: %s" % path)
     blob = path.read_bytes()
     if not is_vg21x(blob):
-        raise ValueError('not a VG-21X archive: %s' % path)
-    destination = Path(output_path).expanduser() if output_path else path.parent / (path.stem or 'restored')
+        raise ValueError("not a VG-21X archive: %s" % path)
+    destination = (
+        Path(output_path).expanduser() if output_path else path.parent / (path.stem or "restored")
+    )
     if blob.startswith(DIR_MAGIC):
         if output_path is None:
             destination = _free_name(destination)
